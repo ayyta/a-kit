@@ -7,10 +7,19 @@ Investigation requests are read-only. They produce a cited explanation or a reco
 Read-only holds even when the request also says "fix it", "add it", or "change it". Answer the question, then stop: name the change that looks needed and offer to switch to Bug fix or Feature. Do not read those playbooks, create files, or start the change until the user says to.
 
 1. Route the question. Run the **how** skill for mechanism, walkthrough, and placement questions. Run the **why** skill for motivation questions. For a decision between alternatives, run each skill on the part of the question it answers.
-2. Throughput checkpoint stays one line: `throughput checkpoint: n/a, read-only investigation`.
-3. Write the output from their findings (Overview / Key Concepts / How It Works / Where Things Live / Gotchas), or a recommendation with a tradeoffs table if the request is a decision between alternatives.
-4. Apply the **unslop** skill to the reply.
+2. Write the reply from their findings in the shape below.
+3. Apply the **unslop** skill to the reply.
 
 No PR and no `architect`.
 
-**Reply:** the investigation output. For "are we sure?" answers, include your real judgment with reasons. Push back if the premise is wrong (see Autonomy).
+**Reply.** The first line is always `throughput checkpoint: n/a, read-only investigation`. Then, for a how or why question, exactly these headings in this order:
+
+```
+## Overview
+## Key Concepts
+## How It Works
+## Where Things Live
+## Gotchas
+```
+
+For a decision between alternatives, write instead `## Recommendation` (your pick, in one or two sentences), then `## Tradeoffs` (a Markdown table with one row per option), then `## Why`. For "are we sure?" answers, include your real judgment with reasons. Push back if the premise is wrong (see Autonomy).
