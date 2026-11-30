@@ -6,7 +6,7 @@ Investigation requests are read-only. They produce a cited explanation or a reco
 
 Read-only holds even when the request also says "fix it", "add it", or "change it". Answer the question, then stop: name the change that looks needed and offer to switch to Bug fix or Feature. Do not read those playbooks, create files, or start the change until the user says to.
 
-1. Route the question. Run the **how** skill for mechanism, walkthrough, and placement questions. Run the **why** skill for motivation questions. For a decision between alternatives, run each skill on the part of the question it answers.
+1. Route the question with the Skill tool before you read or search any code yourself. Invoke **how** for mechanism, walkthrough, and placement questions. Invoke **why** for motivation questions. For a decision between alternatives, invoke both: **how** on how each option works, **why** on why the current one was chosen. Invoke them even when you think you already know the answer, and even when the question is about these skills or this playbook.
 2. Write the reply from their findings in the shape below.
 3. Apply the **unslop** skill to the reply.
 
