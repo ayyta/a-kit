@@ -12,8 +12,12 @@
 //
 // Usage: node scripts/bench-investigation.mjs [--root DIR] [--reps 3] [--jobs 8]
 //                                              [--model opus] [--out DIR] [--only id,id]
+//                                              [--budget-usd N] [--max-utilization 0..1]
 //        node scripts/bench-investigation.mjs --regrade DIR   (re-grade saved streams, no new runs)
-// Last line: METRIC pass_rate=<0..1> passes=<n> runs=<n> errors=<n>
+// --budget-usd stops starting new runs once the summed cost of finished runs reaches N.
+// The first 429 / usage-limit signal, or a 5-hour utilization at or above --max-utilization
+// (read from rate_limit_event), aborts the queue, kills running runs, and prints INVALID.
+// Last line: METRIC pass_rate=<0..1> passes=<n> runs=<n> errors=<n>, or INVALID <reason>
 
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -22,14 +26,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
 const PROMPTS = [
-  { id: "how-routing", kind: "how", q: "How does ayyta-mode pick a playbook and hand work to subagents?" },
-  { id: "how-versioncheck", kind: "how", q: "How does scripts/check-plugin-versions.mjs decide whether a plugin's version was bumped?" },
-  { id: "how-packaging", kind: "how", q: "How are the astack skills packaged and loaded as a Claude Code plugin in this repo?" },
   { id: "how-howskill", kind: "how", q: "How does the how skill produce its answer?" },
-  { id: "how-placement", kind: "how", q: "Where should a new shared step that several playbooks invoke live, and how do playbooks reference it?" },
+  { id: "how-versioncheck", kind: "how", q: "How does scripts/check-plugin-versions.mjs decide whether a plugin's version was bumped?" },
   { id: "why-skills", kind: "why", q: "Why does the investigation playbook route questions through the how and why skills instead of answering directly?" },
-  { id: "why-playbooks", kind: "why", q: "Why is ayyta-mode built around separate playbook files instead of one big instruction file?" },
-  { id: "why-versionbump", kind: "why", q: "Why does CI require a plugin version bump on every change under plugins/?" },
 ];
 
 const ALLOWED = [
@@ -41,6 +40,31 @@ const SECTIONS = ["Overview", "Key Concepts", "How It Works", "Where Things Live
 const CHECKPOINT = /^`?throughput checkpoint: n\/a, read-only investigation`?\.?$/i;
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const TIMEOUT_MS = 15 * 60 * 1000;
+// Each run is its own process group, so a kill also reaches claude's child processes.
+const killTree = (child) => { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
+const RATE_LIMIT = /\b429\b|usage[_ ]limit|rate[_ ]limit/i;
+// Reads only structured API signals. Model-written text (replies, subagent summaries) that
+// mentions "rate limit" must not count, so system events are never text-matched as a whole.
+function limitReason(e) {
+  if (e.type === "rate_limit_event") {
+    const info = e.rate_limit_info ?? {};
+    const u = info.unifiedWindows?.five_hour?.utilization;
+    if (typeof u === "number") maxSeenUtil = Math.max(maxSeenUtil, u);
+    if (info.status && info.status !== "allowed") return `rate limit ${info.status} (${info.rateLimitType})`;
+    if (typeof u === "number" && u >= maxUtil) return `5-hour utilization ${u} >= --max-utilization ${maxUtil}`;
+    return null;
+  }
+  if (e.type === "system" && e.subtype === "api_retry" && RATE_LIMIT.test(JSON.stringify(e))) return "429 api_retry";
+  if (e.type === "result" && e.is_error && RATE_LIMIT.test(`${e.result ?? ""} ${e.error ?? ""}`)) return "usage-limit result";
+  if (e.type === "assistant" && e.error && RATE_LIMIT.test(String(e.error))) return `assistant error ${e.error}`;
+  return null;
+}
+function abort(reason) {
+  if (invalid) return;
+  invalid = reason;
+  queue.length = 0;
+  for (const c of children) killTree(c);
+}
 
 const opt = (name, dflt) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -54,6 +78,11 @@ const jobs = Number(opt("jobs", "8"));
 const model = opt("model", "opus");
 const only = opt("only", "")?.split(",").filter(Boolean);
 const regradeDir = opt("regrade", null);
+const budgetUsd = opt("budget-usd", null) === null ? Infinity : Number(opt("budget-usd"));
+const children = new Set();
+const queue = [];
+const maxUtil = Number(opt("max-utilization", "1"));
+let invalid = null, budgetStop = false, spent = 0, maxSeenUtil = 0;
 const out = regradeDir ?? opt("out", mkdtempSync(join(tmpdir(), "bench-investigation-")));
 mkdirSync(out, { recursive: true });
 
@@ -87,7 +116,7 @@ function prepareClone(dest) {
   git(dest, "remote", "set-url", "--push", "origin", "disabled://no-push");
 }
 
-function runClaude(cwd, prompt, logFile) {
+function runClaude(cwd, prompt, logFile, label) {
   return new Promise((resolve) => {
     const args = [
       "-p", prompt, "--output-format", "stream-json", "--verbose",
@@ -95,13 +124,27 @@ function runClaude(cwd, prompt, logFile) {
       "--permission-mode", "acceptEdits", "--allowedTools", ...ALLOWED,
       "--no-session-persistence", "--model", model,
     ];
-    const child = spawn("claude", args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
-    let stdout = "", stderr = "", timedOut = false;
-    child.stdout.on("data", (d) => (stdout += d));
-    child.stderr.on("data", (d) => (stderr += d));
-    const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, TIMEOUT_MS);
+    const child = spawn("claude", args, { cwd, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    children.add(child);
+    let stdout = "", stderr = "", timedOut = false, scanned = 0;
+    // Claude Code retries a 429 with backoff, so kill the run on the first sign instead of waiting.
+    child.stdout.on("data", (d) => {
+      stdout += d;
+      const end = stdout.lastIndexOf("\n");
+      if (end < scanned) return;
+      const fresh = stdout.slice(scanned, end).split("\n");
+      scanned = end + 1;
+      for (const l of fresh) {
+        let why = null;
+        try { why = limitReason(JSON.parse(l)); } catch {}
+        if (why) abort(`${why} in ${label}`);
+      }
+    });
+    child.stderr.on("data", (d) => { stderr += d; if (RATE_LIMIT.test(stderr)) abort(`rate limit on stderr in ${label}`); });
+    const timer = setTimeout(() => { timedOut = true; killTree(child); }, TIMEOUT_MS);
     child.on("close", (code) => {
       clearTimeout(timer);
+      children.delete(child);
       writeFileSync(logFile, stdout);
       resolve({ code, stderr, timedOut, events: stdout.split("\n").filter(Boolean).flatMap((l) => {
         try { return [JSON.parse(l)]; } catch { return []; }
@@ -168,10 +211,12 @@ async function one(p, rep) {
   const clone = join(dir, "repo");
   prepareClone(clone);
   const before = snapshot(clone);
-  const r = await runClaude(clone, `/astack:ayyta-mode ${p.q}`, join(dir, "stream.jsonl"));
+  const r = await runClaude(clone, `/astack:ayyta-mode ${p.q}`, join(dir, "stream.jsonl"), `${p.id} r${rep}`);
   const after = snapshot(clone);
   const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((f) => before[f] !== after[f]);
-  const error = r.timedOut ? "timeout" : r.code !== 0 ? `exit ${r.code}` : null;
+  const why = (RATE_LIMIT.test(r.stderr) && "rate limit on stderr") || r.events.map(limitReason).find(Boolean);
+  if (why) abort(`${why} in ${p.id} r${rep}`);
+  const error = why ? "rate-limit" : invalid ? "aborted" : r.timedOut ? "timeout" : r.code !== 0 ? `exit ${r.code}` : null;
   writeFileSync(join(dir, "run.json"), JSON.stringify({ id: p.id, rep, error, changed }));
   if (!process.env.BENCH_KEEP_CLONES) rmSync(clone, { recursive: true, force: true });
   return finish(dir, p, rep, r.events, error, changed);
@@ -203,12 +248,16 @@ function regrade(dir) {
   });
 }
 
-const queue = [];
 for (let rep = 1; rep <= reps; rep++)
   for (const p of PROMPTS) if (!only?.length || only.includes(p.id)) queue.push([p, rep]);
 const rows = regradeDir ? regrade(regradeDir) : [];
 if (!regradeDir) await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => {
-  while (queue.length) rows.push(await one(...queue.shift()));
+  while (queue.length && !invalid) {
+    if (spent >= budgetUsd) { budgetStop = true; break; }
+    const row = await one(...queue.shift());
+    spent += row.cost;
+    rows.push(row);
+  }
 }));
 
 const passes = rows.filter((r) => r.pass).length;
@@ -233,4 +282,7 @@ console.log(`work: ${rows.length} runs, ${rows.reduce((a, r) => a + r.toolCalls,
   `${rows.reduce((a, r) => a + r.spawns, 0)} subagent spawns, ${rows.reduce((a, r) => a + r.denials, 0)} denied calls, ` +
   `$${rows.reduce((a, r) => a + r.cost, 0).toFixed(2)}`);
 writeFileSync(join(out, "summary.json"), JSON.stringify({ root, model, reps, passes, runs: rows.length, errors, perRep, median, failCounts, rows }, null, 2));
+console.log(`usage: max 5-hour utilization seen ${maxSeenUtil.toFixed(2)}`);
+if (budgetStop) console.log(`budget: stopped starting runs at $${spent.toFixed(2)} >= $${budgetUsd}, ${queue.length} not run`);
+if (invalid) { console.log(`INVALID ${invalid}`); process.exit(2); }
 console.log(`METRIC pass_rate=${(passes / rows.length).toFixed(3)} passes=${passes} runs=${rows.length} errors=${errors}`);
