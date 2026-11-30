@@ -20,4 +20,12 @@ No PR and no `architect` unless the investigation precedes a code change. If it 
 ## Gotchas
 ```
 
+For a decision between alternatives ("should we do X or Y"), use these three headings instead of the five, after the same first line. Under `## Tradeoffs` put a Markdown table with one row per option.
+
+```
+## Recommendation
+## Tradeoffs
+## Why
+```
+
 For "are we sure?" answers, include your real judgment with reasons. Push back if the premise is wrong (see Autonomy).
