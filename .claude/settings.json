@@ -1,4 +1,11 @@
 {
+  "permissions": {
+    "deny": [
+      "mcp__claude_ai_Vercel",
+      "mcp__claude_ai_Supabase",
+      "mcp__claude_ai_Resend"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
