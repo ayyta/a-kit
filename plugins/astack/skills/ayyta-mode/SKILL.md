@@ -29,7 +29,7 @@ If nothing fits, say so in one line and work normally. Do not force a playbook o
 
 1. Read the whole playbook file before acting.
 2. Turn its steps into a todo list.
-3. Work through the list. Mark a step done only when it is done.
+3. Work through the list. Mark a step done only when it is done. When a step names a skill, call it with the Skill tool. Reading that skill's `SKILL.md` yourself is not running it, and neither is doing its work inline.
 4. When the playbook says to open a PR, follow `playbooks/opening-a-pr.md`. Do not restate its steps.
 5. End with the reply format the playbook names.
 
