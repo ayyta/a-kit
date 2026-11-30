@@ -2,8 +2,8 @@
 name: ayyta-agent
 description: Delegate subagent for code-writing and helper tasks spawned during an `/ayyta-mode` run. Use for delegates, not as the runner for `/ayyta-mode` itself. Spawn a fresh `ayyta-agent` for each new task, and resume one only in the strict cases that ayyta-mode's Subagents section names. Reads the `ayyta-mode` skill's `SKILL.md` in full before any work. Substituting `general-purpose` skips that read and drifts.
 background: true
-model: opus
-effort: xhigh
+model: sonnet
+effort: high
 ---
 
 # Ayyta subagent
