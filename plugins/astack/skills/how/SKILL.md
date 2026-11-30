@@ -18,4 +18,4 @@ Spawn one subagent with `subagent_type: "general-purpose"` that explores and exp
 
 ## 2. Present
 
-Present the subagent's output. Light edits for clarity or context from the conversation are fine. Do not substantially rewrite it.
+When invoked directly, present the subagent's output. Light edits for clarity or context from the conversation are fine. Do not substantially rewrite it. When a playbook invokes this skill, return the output to the playbook, which owns the final reply.
