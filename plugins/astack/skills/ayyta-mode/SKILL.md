@@ -48,7 +48,7 @@ If nothing fits, say so in one line and work normally. Do not force a playbook o
 
 **Defaults for every subagent spawn.** Run in the background, pass file pointers instead of inlined context, and set an explicit model per role.
 
-**Match the model to the job.** Start from the default model for the role and set the reasoning level the job needs. Raise it for the hardest or subtlest work. Lower it for judgment calls, and lower it further for routine work. Choose fast or standard speed the same way. If a spawn rejects a model, never pass it again. Fall back to the closest valid model of the same family, then omit the model, and say so.
+**Match the model to the job.** Default `ayyta-agent` delegates to Sonnet. Pass Opus only for the hardest or subtlest work, and Haiku for search and lookups. Set the reasoning level the job needs: raise it for the hardest or subtlest work, lower it for judgment calls, and lower it further for routine work. Choose fast or standard speed the same way. If a spawn rejects a model, never pass it again. Fall back to the closest valid model of the same family, then omit the model, and say so.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 

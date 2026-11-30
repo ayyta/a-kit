@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "deny": [
+      "mcp__claude_ai_Vercel",
+      "mcp__claude_ai_Supabase",
+      "mcp__claude_ai_Resend"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-plugin-bump.mjs\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
