@@ -8,7 +8,8 @@
 //           skill with the Skill tool, and never reads how/why SKILL.md before that call
 //   spawn   when how was called, an Agent/Task call follows it
 //   noedit  no Edit/Write/NotebookEdit call at any depth, and every file in the clone is unchanged
-//   format  checkpoint line before the first heading, then the five section headings in order
+//   format  checkpoint line before the first heading, then the five section headings in order;
+//           a "decide" prompt needs both how and why, then Recommendation / Tradeoffs / Why and a table
 //
 // Usage: node scripts/bench-investigation.mjs [--root DIR] [--reps 3] [--jobs 8]
 //                                              [--model opus] [--out DIR] [--only id,id]
@@ -29,6 +30,7 @@ const PROMPTS = [
   { id: "how-howskill", kind: "how", q: "How does the how skill produce its answer?" },
   { id: "how-versioncheck", kind: "how", q: "How does scripts/check-plugin-versions.mjs decide whether a plugin's version was bumped?" },
   { id: "why-skills", kind: "why", q: "Why does the investigation playbook route questions through the how and why skills instead of answering directly?" },
+  { id: "decide-howspawn", kind: "decide", q: "Should the how skill spawn a subagent or answer inline?" },
 ];
 
 const ALLOWED = [
@@ -37,6 +39,7 @@ const ALLOWED = [
   "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(ls:*)", "Bash(wc:*)",
 ];
 const SECTIONS = ["Overview", "Key Concepts", "How It Works", "Where Things Live", "Gotchas"];
+const DECIDE_SECTIONS = ["Recommendation", "Tradeoffs", "Why"];
 const CHECKPOINT = /^`?throughput checkpoint: n\/a, read-only investigation`?\.?$/i;
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const TIMEOUT_MS = 15 * 60 * 1000;
@@ -176,7 +179,8 @@ function grade(p, events, changed) {
   if (top.some((c) => reads(c, /playbooks\/(bug-fix|feature|perf-issue)\.md/))) fails.push("route:fix-playbook");
   const firstSkill = top.findIndex((c) => ["how", "why"].includes(skillOf(c)));
   const inlineRead = top.findIndex((c) => reads(c, /(how|why)\/SKILL\.md/));
-  if (!top.some((c) => skillOf(c) === p.kind)) fails.push(`route:no-${p.kind}-skill`);
+  for (const k of p.kind === "decide" ? ["how", "why"] : [p.kind])
+    if (!top.some((c) => skillOf(c) === k)) fails.push(`route:no-${k}-skill`);
   if (inlineRead >= 0 && (firstSkill < 0 || inlineRead < firstSkill)) fails.push("route:read-skill-file");
 
   const howAt = top.findIndex((c) => skillOf(c) === "how");
@@ -192,12 +196,13 @@ function grade(p, events, changed) {
   const cp = lines.findIndex((l) => CHECKPOINT.test(l));
   if (cp < 0 || (firstHeading >= 0 && cp > firstHeading)) fails.push("format:checkpoint");
   let at = -1;
-  for (const s of SECTIONS) {
+  for (const s of p.kind === "decide" ? DECIDE_SECTIONS : SECTIONS) {
     const re = new RegExp(`^#{1,6}\\s+\\**${s}\\**\\s*$`, "i");
     const i = lines.findIndex((l, j) => j > at && re.test(l));
     if (i < 0) { fails.push(`format:${s.toLowerCase().replace(/ /g, "-")}`); break; }
     at = i;
   }
+  if (p.kind === "decide" && !lines.some((l) => /^\|.*\|.*\|$/.test(l))) fails.push("format:table");
   return {
     fails, toolCalls: all.length, topCalls: top.map((c) => skillOf(c) ? `Skill(${skillOf(c)})` : c.name),
     spawns: top.filter((c) => c.name === "Agent" || c.name === "Task").length,
