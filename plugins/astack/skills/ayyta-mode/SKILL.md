@@ -19,7 +19,9 @@ Read the task, then pick one playbook from the table. If two fit, pick the one f
 | Read-only question: how does X work, why was Y built this way, should we do X or Y | `playbooks/investigation.md` |
 | A reported defect to reproduce, root-cause and fix | `playbooks/bug-fix.md` |
 | A new feature or change to design, build and ship | `playbooks/feature.md` |
+| A one-off performance problem to measure and fix | `playbooks/perf-issue.md` |
 | Iteratively improve one measurable thing against a target | `playbooks/hillclimb.md` |
+| Drive unattended work to a checkable exit condition | `playbooks/autonomous-run.md` |
 | A symptom in a live process (leak, idle-CPU spin, glitch) to diagnose, not fix | `playbooks/runtime-forensics.md` |
 | A saved profile, trace, spindump or heap snapshot to diagnose, not fix | `playbooks/trace-forensics.md` |
 
