@@ -24,6 +24,7 @@ Read the task, then pick one playbook from the table. If two fit, pick the one f
 | Drive unattended work to a checkable exit condition | `playbooks/autonomous-run.md` |
 | A symptom in a live process (leak, idle-CPU spin, glitch) to diagnose, not fix | `playbooks/runtime-forensics.md` |
 | A saved profile, trace, spindump or heap snapshot to diagnose, not fix | `playbooks/trace-forensics.md` |
+| Open a PR for work that is already done | `playbooks/opening-a-pr.md` |
 
 For `playbooks/investigation.md`, read the playbook on its own first. It runs **how** and **why** through the Skill tool, so do not read their `SKILL.md` files, not even in the same command as the playbook.
 
@@ -61,4 +62,4 @@ You own every subagent's work. Review the diff and write your own summary. A sec
 
 ## Adding a playbook
 
-Add one file under `playbooks/` and one row to the table above. A shared step that other playbooks invoke, such as `opening-a-pr.md`, takes no row. Reference it from step 2 instead. Write it with `playbooks/authoring-a-skill.md`.
+Add one file under `playbooks/` and one row to the table above. A shared step that other playbooks invoke takes no row. Reference it from step 2 instead. The exception is `opening-a-pr.md`, which also has a row because people ask for it on its own. Write it with `playbooks/authoring-a-skill.md`.
