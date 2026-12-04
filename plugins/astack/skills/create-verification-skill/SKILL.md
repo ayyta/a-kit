@@ -31,14 +31,25 @@ Write `.claude/skills/verify-<app>/SKILL.md` with YAML frontmatter (`name: verif
 - **Cleanup:** how to tear down instances the run created. Never kill by process name; kill what you started. Cleanup removes instances and scratch state, never the evidence: proof artifacts survive the teardown, in a location the skill names.
 - **Helpers:** any script the skill ships is executable and its invocation is shown in the skill body. A helper the reader has to reverse-engineer is not a helper.
 
-## 3. Seed the feature map
+## 3. Build the control CLI
+
+Write `.claude/skills/verify-<app>/control-<app>`, a small CLI in a language the repo already uses, so the next agent runs a command instead of rewriting the steps. Start with only what the interview found:
+
+- `doctor`: the Doctor check. It must reach the real backend and confirm that the running instance comes from this checkout.
+- `login`: only if the app has sign-in. Use a test account and never print secrets.
+- `evidence <feature> <step>`: save the capture where the Evidence section says.
+- `cleanup`: remove what this run started or created.
+
+Reuse an existing driver for generic actions such as click and type, and write code only for what is specific to this app. A script cannot call MCP tools, so a command that drives the app needs its own driver. Give the CLI `--help`, machine-readable output, a non-zero exit with an error that says what to do next, and `--dry-run` on anything destructive. Scripts may shortcut setup, but the feature under proof still goes through the user's path. Have the generated skill call these commands instead of describing the same steps. Add a feature command only for a sequence that more than one journey repeats.
+
+## 4. Seed the feature map
 
 Create `.claude/skills/verify-<app>/features/README.md` plus one file per user-facing feature you can identify (aim for the top 3-5 to start, from routes, commands, menus, or docs). Follow the shape in [`references/feature-map-example/`](references/feature-map-example/), with a README index and one file per feature. Each file answers, from the user's point of view: what the feature is, how to reach it, how to drive it with the harness, and what observable end state proves it works. The four H2s are `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>`, and `Gotchas`. If the seed data lacks a precondition that a journey needs, the journey reports a failure and the reason goes in that feature's `Gotchas`. Never weaken the journey to make it pass. The map is the repo's maintained verification source; a proof that drives one convenient entry point is incomplete when the map lists others.
 
-## 4. Prove the generated skill before handing it over
+## 5. Prove the generated skill before handing it over
 
-Run its own instructions end to end once: launch, doctor, drive ONE mapped feature (one is enough; the map exists so later runs can cover the rest), capture evidence, clean up. After cleanup, confirm the evidence still exists at the named location — a cleanup that eats the proof fails this step. Fix what fails, and run the generated cleanup after every failed iteration too, so broken attempts don't strand processes and ports. A generated skill that was never executed is a draft, not a deliverable. If you proved it in a stand-in for the real target (a container in place of a fresh VM, a local stack in place of a remote one), list every setup step the stand-in did that the target will not. Those steps stay unverified until a run on the real target covers them.
+Run its own instructions end to end once: launch, doctor, drive ONE mapped feature (one is enough; the map exists so later runs can cover the rest), capture evidence, clean up. Run every CLI command, and break one thing `doctor` checks to confirm that it fails. After cleanup, confirm the evidence still exists at the named location — a cleanup that eats the proof fails this step. Fix what fails, and run the generated cleanup after every failed iteration too, so broken attempts don't strand processes and ports. A generated skill that was never executed is a draft, not a deliverable. If you proved it in a stand-in for the real target (a container in place of a fresh VM, a local stack in place of a remote one), list every setup step the stand-in did that the target will not. Those steps stay unverified until a run on the real target covers them.
 
-## 5. Offer the maintenance loop
+## 6. Offer the maintenance loop
 
 Point the user at `/astack:maintain-verification-skill` for keeping the map honest as the app changes. Suggest a cadence only if they ask.
