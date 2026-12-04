@@ -2,6 +2,10 @@
 
 A personal Claude Code plugin marketplace of general-purpose coding skills. Nothing here is tied to one project.
 
+## Terminology
+
+**pstack** means [cursor/plugins → pstack](https://github.com/cursor/plugins/tree/main/pstack), the upstream plugin that `astack` is adapted from. When a note, skill, or chat in this repo says "pstack", it means that site and not anything local.
+
 ## Plugins
 
 | Plugin | Skills | Purpose |
