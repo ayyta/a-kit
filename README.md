@@ -11,7 +11,7 @@ A personal Claude Code plugin marketplace of general-purpose coding skills. Noth
 | Plugin | Skills | Purpose |
 |---|---|---|
 | `dev-loop` | `verify-this` | Run the project's own checks on a change and report what ran and what could not be checked |
-| `astack` | `create-skill`, `deslop` | Local replacements for the Cursor skills that pstack refers to |
+| `astack` | `create-skill`, `deslop`, `head-chef` | Local replacements for the Cursor skills that pstack refers to, and a multi-session coordinator |
 
 ## Install
 

@@ -15,7 +15,7 @@
     {
       "name": "astack",
       "source": "./plugins/astack",
-      "description": "My own skills that pstack's Cursor references point to."
+      "description": "My own skills: pstack replacements and the head-chef coordinator."
     }
   ]
 }
