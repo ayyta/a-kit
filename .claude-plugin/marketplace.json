@@ -15,7 +15,7 @@
     {
       "name": "astack",
       "source": "./plugins/astack",
-      "description": "A router skill that matches a task to a playbook, plus playbooks for common coding work."
+      "description": "My own skills: pstack replacements and the head-chef coordinator."
     }
   ]
 }
